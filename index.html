@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<title>Chat MQTT Foro</title>
+<link rel="stylesheet" href="style.css">
+<script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+</head>
+<body>
+<div id="login">
+  <div class="login-card">
+    <h2>🐱 Ingresa tu nombre de usuario</h2>
+    <input id="inputUsuario" placeholder="Tu nombre...">
+    <button onclick="iniciarChat()">Entrar</button>
+  </div>
+</div>
+
+<div id="chatContainer" style="display:none;">
+  <div class="chat-header">
+    <h1>Chat grupal en tiempo real</h1>
+    <select id="salas" onchange="cambiarSala()">
+      <option value="general">General</option>
+      <option value="tecnologia">Tecnología</option>
+      <option value="gaming">Gaming</option>
+    </select>
+  </div>
+
+  <div class="chat-main">
+    <div class="usuarios">
+      <h3>Usuarios conectados</h3>
+      <ul id="listaUsuarios"></ul>
+    </div>
+
+    <div class="chat-area">
+      <div id="chat" class="chat-box"></div>
+      <div class="input-group">
+        <input id="mensaje" placeholder="Escribe mensaje">
+        <button onclick="enviarMensaje()">Enviar</button>
+      </div>
+
+      <!-- Chat privado -->
+      <div id="chatPrivadoContainer" class="chat-privado" style="display:none;">
+        <h3 id="chatPrivadoTitulo"></h3>
+        <div id="chatPrivado" class="chat-box"></div>
+        <div class="input-group">
+          <input id="mensajePrivado" placeholder="Escribe mensaje privado">
+          <button id="enviarPrivadoBtn">Enviar</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="main.js"></script>
+</body>
+</html>
