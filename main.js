@@ -2,7 +2,10 @@ let userId = "";
 let salaActual = "general";
 let usuarios = new Set();
 let client;
-let usuarioPrivado = ""; // Usuario con el que estás chateando en privado
+let usuarioPrivado = ""; 
+
+window.colorUsuarios = {};
+window.mensajesPrivados = {}; 
 
 function iniciarChat() {
   const input = document.getElementById("inputUsuario");
@@ -12,7 +15,6 @@ function iniciarChat() {
   document.getElementById("login").style.display = "none";
   document.getElementById("chatContainer").style.display = "block";
 
-  // Conectar a HiveMQ Cloud con WSS
   client = mqtt.connect('wss://c433bd2eda3a45698e8c799c19b09127.s1.eu.hivemq.cloud:8884/mqtt', {
     username: 'puche',   
     password: '1234@Uwu', 
@@ -20,7 +22,7 @@ function iniciarChat() {
   });
 
   client.on('connect', () => {
-    console.log("Conectado ");
+    console.log("Conectado");
     client.subscribe(`chat/sala/${salaActual}`);
     client.subscribe(`chat/privado/${userId}`);
     client.publish(`chat/sala/${salaActual}`, `${userId} se ha unido al chat`);
@@ -28,46 +30,57 @@ function iniciarChat() {
 
   client.on('message', (topic, message) => {
     const msg = message.toString();
+    let remitente = msg.split(":")[0];
+    let contenido = msg.split(":").slice(1).join(":");
 
-    // Sala general
+    if(!window.colorUsuarios[remitente]) {
+      window.colorUsuarios[remitente] = '#' + Math.floor(Math.random()*16777215).toString(16);
+    }
+
     if(topic.startsWith("chat/sala/")) {
       const chatDiv = document.getElementById("chat");
-      chatDiv.innerHTML += `<p>${msg}</p>`;
+      const p = document.createElement("p");
+
+      const spanUsuario = document.createElement("strong");
+      spanUsuario.style.color = window.colorUsuarios[remitente];
+      spanUsuario.textContent = remitente + ":";
+      spanUsuario.style.cursor = "pointer";
+      spanUsuario.onclick = () => abrirPrivado(remitente);
+
+      p.appendChild(spanUsuario);
+      p.append(" " + contenido);
+      chatDiv.appendChild(p);
       chatDiv.scrollTop = chatDiv.scrollHeight;
 
       if(msg.includes("se ha unido al chat")) {
-        const nuevoUsuario = msg.split(" ")[0];
-        usuarios.add(nuevoUsuario);
+        usuarios.add(remitente);
         actualizarUsuarios();
       }
     }
 
-    // Mensaje privado
     else if(topic === `chat/privado/${userId}`) {
-      const remitente = msg.split(":")[0];
-      const contenido = msg.split(":").slice(1).join(":");
+      if(!window.mensajesPrivados[remitente]) window.mensajesPrivados[remitente] = [];
+      window.mensajesPrivados[remitente].push({de: remitente, texto: contenido});
+
+
       if(usuarioPrivado === remitente) {
-        document.getElementById("chatPrivado").innerHTML += `<p><strong>${remitente}:</strong> ${contenido}</p>`;
+        const chatPrivadoDiv = document.getElementById("chatPrivado");
+        chatPrivadoDiv.innerHTML += `<p><strong style="color:${window.colorUsuarios[remitente]}">${remitente}:</strong> ${contenido}</p>`;
+        chatPrivadoDiv.scrollTop = chatPrivadoDiv.scrollHeight;
       } else {
         alert(`Nuevo mensaje privado de ${remitente}`);
       }
-      const chatPrivadoDiv = document.getElementById("chatPrivado");
-      chatPrivadoDiv.scrollTop = chatPrivadoDiv.scrollHeight;
     }
   });
 
-  // Enviar con Enter en chat general
-  const inputMensaje = document.getElementById("mensaje");
-  inputMensaje.addEventListener("keydown", function(event) {
+  document.getElementById("mensaje").addEventListener("keydown", function(event) {
     if(event.key === "Enter") {
       event.preventDefault();
       enviarMensaje();
     }
   });
 
-  // Enviar con Enter en chat privado
-  const inputPrivado = document.getElementById("mensajePrivado");
-  inputPrivado.addEventListener("keydown", function(event) {
+  document.getElementById("mensajePrivado").addEventListener("keydown", function(event) {
     if(event.key === "Enter") {
       event.preventDefault();
       document.getElementById("enviarPrivadoBtn").click();
@@ -75,7 +88,6 @@ function iniciarChat() {
   });
 }
 
-// Enviar mensaje a la sala
 function enviarMensaje() {
   const mensaje = document.getElementById("mensaje").value;
   if(!mensaje) return;
@@ -83,49 +95,51 @@ function enviarMensaje() {
   document.getElementById("mensaje").value = "";
 }
 
-// Cambiar sala
-function cambiarSala() {
-  client.unsubscribe(`chat/sala/${salaActual}`);
-  salaActual = document.getElementById("salas").value;
-  client.subscribe(`chat/sala/${salaActual}`);
-  document.getElementById("chat").innerHTML = `<p>--- Bienvenido a la sala ${salaActual} ---</p>`;
-  client.publish(`chat/sala/${salaActual}`, `${userId} se ha unido al chat`);
-}
-
-// Actualizar lista de usuarios con colores y enlace clickeable
 function actualizarUsuarios() {
   const lista = document.getElementById("listaUsuarios");
   lista.innerHTML = "";
-  const colores = ["#f28b82","#fbbc04","#fff475","#ccff90","#a7ffeb","#cbf0f8","#aecbfa","#d7aefb"];
-  let i = 0;
   usuarios.forEach(u => {
     if(u !== userId) {
       const li = document.createElement("li");
       li.textContent = u;
-      li.style.color = colores[i % colores.length];
-      li.onclick = () => { chatearPrivado(u); };
+      li.style.color = window.colorUsuarios[u];
+      li.onclick = () => abrirPrivado(u);
       lista.appendChild(li);
-      i++;
     }
   });
 }
 
-// Abrir chat privado
-function chatearPrivado(destino) {
+function abrirPrivado(destino) {
   usuarioPrivado = destino;
-  const container = document.getElementById("chatPrivadoContainer");
-  container.style.display = "block";
+  const modal = document.getElementById("chatPrivadoModal");
+  modal.style.display = "flex";
   document.getElementById("chatPrivadoTitulo").innerText = `Chat privado con ${destino}`;
-  document.getElementById("chatPrivado").innerHTML = "";
+
+  const chatPrivadoDiv = document.getElementById("chatPrivado");
+  chatPrivadoDiv.innerHTML = "";
+
+  if(window.mensajesPrivados[destino]) {
+    window.mensajesPrivados[destino].forEach(m => {
+      chatPrivadoDiv.innerHTML += `<p><strong style="color:${window.colorUsuarios[m.de]}">${m.de}:</strong> ${m.texto}</p>`;
+    });
+    chatPrivadoDiv.scrollTop = chatPrivadoDiv.scrollHeight;
+  }
 }
 
-// Enviar mensaje privado
+document.getElementById("cerrarPrivado").onclick = function() {
+  document.getElementById("chatPrivadoModal").style.display = "none";
+}
+
 document.getElementById("enviarPrivadoBtn").addEventListener("click", () => {
   const mensaje = document.getElementById("mensajePrivado").value;
-  if(!mensaje) return;
+  if(!mensaje || !usuarioPrivado) return;
   client.publish(`chat/privado/${usuarioPrivado}`, `${userId}:${mensaje}`);
-  document.getElementById("chatPrivado").innerHTML += `<p><strong>Tú:</strong> ${mensaje}</p>`;
-  document.getElementById("mensajePrivado").value = "";
+
+  if(!window.mensajesPrivados[usuarioPrivado]) window.mensajesPrivados[usuarioPrivado] = [];
+  window.mensajesPrivados[usuarioPrivado].push({de: "Tú", texto: mensaje});
+
   const chatPrivadoDiv = document.getElementById("chatPrivado");
+  chatPrivadoDiv.innerHTML += `<p><strong style="color:${window.colorUsuarios[userId]}">Tú:</strong> ${mensaje}</p>`;
+  document.getElementById("mensajePrivado").value = "";
   chatPrivadoDiv.scrollTop = chatPrivadoDiv.scrollHeight;
 });
